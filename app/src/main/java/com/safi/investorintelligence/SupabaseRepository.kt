@@ -129,30 +129,6 @@ class SupabaseRepository(context: Context) {
         result
     }
 
-    suspend fun saveDiscoveredLead(prospect: JSONObject): String = withContext(Dispatchers.IO) {
-        val payload = JSONObject()
-            .put("full_name", prospect.optString("name"))
-            .put("organization", prospect.optString("organization"))
-            .put("role", prospect.optString("role"))
-            .put("country", prospect.optString("location"))
-            .put("profile_url", prospect.optString("source_url"))
-            .put("source", "Grounded public web research")
-            .put("notes", prospect.optString("evidence") + "\n\nRelevance: " + prospect.optString("why_relevant"))
-            .put("status", "new")
-            .put("score", 0)
-        val created = addLead(payload)
-        val leadId = created.optJSONObject(0)?.optString("id").orEmpty()
-        if (leadId.isBlank()) error("Lead was saved but its ID was not returned.")
-        val source = JSONObject()
-            .put("user_id", requireSession().userId)
-            .put("lead_id", leadId)
-            .put("source_name", "Google Search via Gemini")
-            .put("source_url", prospect.optString("source_url"))
-            .put("evidence", prospect.optString("evidence"))
-        request("POST", "/rest/v1/lead_sources", source, includeAuth = true, prefer = "return=minimal")
-        leadId
-    }
-
     suspend fun saveLeadAssessment(leadId: String, assessment: JSONObject) = withContext(Dispatchers.IO) {
         val session = requireSession()
         val score = assessment.optInt("score", 0).coerceIn(0, 100)
