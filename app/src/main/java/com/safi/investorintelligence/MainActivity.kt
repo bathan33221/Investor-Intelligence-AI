@@ -1,6 +1,9 @@
 package com.safi.investorintelligence
 
 import android.os.Bundle
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -64,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -529,7 +533,11 @@ private fun DiscoverScreen(
             val prospects = data.optJSONArray("prospects") ?: JSONArray()
             Text("\${prospects.length()} potential prospects found", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp, bottom = 9.dp))
             if (prospects.length() == 0) EmptyCard("No sufficiently verified prospects", "Try a more specific business category, city or professional network. The research intentionally avoids speculative names.")
+            val searchWidgetHtml = data.optString("search_entry_point_html")
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 22.dp)) {
+                if (searchWidgetHtml.isNotBlank() && searchWidgetHtml != "null") {
+                    item { GoogleSearchSuggestions(searchWidgetHtml) }
+                }
                 items((0 until prospects.length()).map { prospects.optJSONObject(it) ?: JSONObject() }) { prospect ->
                     val index = (0 until prospects.length()).firstOrNull { prospects.optJSONObject(it) === prospect } ?: -1
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -591,6 +599,32 @@ private fun DiscoverScreen(
             }
         }
     }
+}
+
+@Composable
+private fun GoogleSearchSuggestions(html: String) {
+    val uriHandler = LocalUriHandler.current
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(150.dp),
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = false
+                settings.domStorageEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val targetUrl = request?.url?.toString().orEmpty()
+                        if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://")) {
+                            runCatching { uriHandler.openUri(targetUrl) }
+                        }
+                        return true
+                    }
+                }
+                loadDataWithBaseURL("https://www.google.com", html, "text/html", "UTF-8", null)
+            }
+        }
+    )
 }
 
 @Composable
