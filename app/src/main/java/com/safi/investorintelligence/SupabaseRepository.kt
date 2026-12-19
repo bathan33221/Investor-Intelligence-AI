@@ -145,7 +145,7 @@ class SupabaseRepository(context: Context) {
         return if (text.isBlank()) JSONArray() else JSONArray(text)
     }
 
-    private fun request(method: String, path: String, body: JSONObject?, includeAuth: Boolean, prefer: String? = null): JSONObject {
+    private fun request(method: String, path: String, body: JSONObject?, includeAuth: Boolean = true, prefer: String? = null): JSONObject {
         val text = rawRequest(method, path, body, includeAuth, prefer)
         return if (text.isBlank()) JSONObject() else JSONObject(text)
     }
@@ -162,8 +162,6 @@ class SupabaseRepository(context: Context) {
             if (includeAuth) {
                 val token = requireSession().accessToken
                 setRequestProperty("Authorization", "Bearer $token")
-            } else {
-                setRequestProperty("Authorization", "Bearer ${settings.publishableKey}")
             }
             if (prefer != null) setRequestProperty("Prefer", prefer)
             if (body != null) {
