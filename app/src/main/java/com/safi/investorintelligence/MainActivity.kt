@@ -229,8 +229,7 @@ private fun HomeDashboard(
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        "Discover your next
-investment opportunity.",
+                        "Discover your next\ninvestment opportunity.",
                         color = Color.White,
                         fontSize = 23.sp,
                         lineHeight = 30.sp,
