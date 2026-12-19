@@ -14,7 +14,11 @@ If the SQL editor reports a type/constraint conflict because the older starter t
 
 ## 2. Edge Function
 
-Deploy `supabase/functions/qualify-investor/index.ts` as a function named `qualify-investor`. The function validates the caller's Supabase session and calls Gemini on the server; the Gemini key is never placed in the APK.
+Deploy both Edge Functions from the repository:
+- `supabase/functions/qualify-investor/index.ts` as `qualify-investor`
+- `supabase/functions/discover-investors/index.ts` as `discover-investors`
+
+Both functions validate the caller's Supabase session. Investor discovery uses Gemini with Google Search grounding and returns public source links; the Gemini key is never placed in the APK.
 
 In Supabase Dashboard → Edge Functions → Secrets, set:
 
