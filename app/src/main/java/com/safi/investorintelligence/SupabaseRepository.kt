@@ -125,7 +125,8 @@ class SupabaseRepository(context: Context) {
         val leadUpdate = JSONObject()
             .put("score", score)
             .put("score_reason", assessment.optString("rationale"))
-        request("PATCH", "/rest/v1/leads?id=eq.${encode(leadId)}", leadUpdate, prefer = "return=minimal")
+        leadUpdate.put("id", leadId).put("user_id", session.userId)
+        request("POST", "/rest/v1/leads?on_conflict=id", leadUpdate, includeAuth = true, prefer = "resolution=merge-duplicates,return=minimal")
         val history = JSONObject()
             .put("user_id", session.userId)
             .put("lead_id", leadId)
@@ -164,6 +165,7 @@ class SupabaseRepository(context: Context) {
             } else {
                 setRequestProperty("Authorization", "Bearer ${settings.publishableKey}")
             }
+            if (prefer != null) setRequestProperty("Prefer", prefer)
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
@@ -171,7 +173,6 @@ class SupabaseRepository(context: Context) {
                     connectionOutput(this, bytes)
                 }
             }
-            if (prefer != null) setRequestProperty("Prefer", prefer)
         }
         try {
             val code = connection.responseCode
