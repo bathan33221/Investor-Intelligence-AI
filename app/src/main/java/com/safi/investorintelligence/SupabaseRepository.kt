@@ -20,25 +20,25 @@ data class SupabaseSession(
 
 class SupabaseRepository(context: Context) {
     private val config = SupabaseConfig(context)
-    private val prefs = context.getSharedPreferences("investor_intelligence_session", Context.MODE_PRIVATE)
+    private val sessionStore = SecureSessionStore(context)
 
     fun settings() = config.read()
     fun saveSettings(url: String, key: String) = config.save(url, key)
     fun clearSettings() = config.clear()
 
     fun session(): SupabaseSession? {
-        val token = prefs.getString("access_token", null) ?: return null
-        val userId = prefs.getString("user_id", null) ?: return null
+        val token = sessionStore.get("access_token") ?: return null
+        val userId = sessionStore.get("user_id") ?: return null
         return SupabaseSession(
             token,
-            prefs.getString("refresh_token", "").orEmpty(),
+            sessionStore.get("refresh_token").orEmpty(),
             userId,
-            prefs.getString("email", "").orEmpty()
+            sessionStore.get("email").orEmpty()
         )
     }
 
     fun signOut() {
-        prefs.edit().clear().apply()
+        sessionStore.clear()
     }
 
     suspend fun signIn(email: String, password: String): SupabaseSession = withContext(Dispatchers.IO) {
@@ -58,12 +58,10 @@ class SupabaseRepository(context: Context) {
             userId = user.getString("id"),
             email = user.optString("email", email)
         )
-        prefs.edit()
-            .putString("access_token", session.accessToken)
-            .putString("refresh_token", session.refreshToken)
-            .putString("user_id", session.userId)
-            .putString("email", session.email)
-            .apply()
+        sessionStore.put("access_token", session.accessToken)
+        sessionStore.put("refresh_token", session.refreshToken)
+        sessionStore.put("user_id", session.userId)
+        sessionStore.put("email", session.email)
         session
     }
 
