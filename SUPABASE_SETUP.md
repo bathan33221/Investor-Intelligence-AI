@@ -18,7 +18,7 @@ Deploy both Edge Functions from the repository:
 - `supabase/functions/qualify-investor/index.ts` as `qualify-investor`
 - `supabase/functions/discover-investors/index.ts` as `discover-investors`
 
-Both functions validate the caller's Supabase session. Investor discovery uses Gemini with Google Search grounding and returns public source links; the Gemini key is never placed in the APK.
+Both functions validate the caller's Supabase session. Investor discovery uses Gemini to generate targeted public-research search phrases and verification checklists. To preserve the $0 target, it does not use paid Google Search grounding or scrape websites; searches open in the user's browser and the user verifies sources before saving a lead. The Gemini key is never placed in the APK.
 
 In Supabase Dashboard → Edge Functions → Secrets, set:
 
