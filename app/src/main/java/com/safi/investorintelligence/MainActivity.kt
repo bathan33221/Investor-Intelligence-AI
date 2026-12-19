@@ -496,7 +496,7 @@ private fun DiscoverScreen(
 
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
         Text("Investor discovery", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp))
-        Text("Grounded research from public web sources", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
+        Text("AI-guided public research plan", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -566,6 +566,9 @@ private fun DiscoverScreen(
                 }
             }
         }
+        }
+    }
+}
 
 @Composable
 private fun LeadsScreen(
