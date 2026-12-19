@@ -566,7 +566,6 @@ private fun DiscoverScreen(
                 }
             }
         }
-        }
     }
 }
 
