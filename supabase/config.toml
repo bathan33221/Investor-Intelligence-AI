@@ -2,3 +2,6 @@ project_id = "investor-intelligence-ai"
 
 [functions.qualify-investor]
 verify_jwt = true
+
+[functions.discover-investors]
+verify_jwt = true
