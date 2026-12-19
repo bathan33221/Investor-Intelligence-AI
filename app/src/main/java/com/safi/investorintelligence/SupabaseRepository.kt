@@ -126,12 +126,6 @@ class SupabaseRepository(context: Context) {
             JSONObject().put("query", query.trim()),
             includeAuth = true
         )
-        val count = result.optJSONArray("prospects")?.length() ?: 0
-        val history = JSONObject()
-            .put("user_id", requireSession().userId)
-            .put("query", query.trim())
-            .put("results_count", count)
-        request("POST", "/rest/v1/searches", history, includeAuth = true, prefer = "return=minimal")
         result
     }
 
