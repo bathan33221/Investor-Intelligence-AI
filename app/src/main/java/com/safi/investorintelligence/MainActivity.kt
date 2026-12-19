@@ -490,11 +490,11 @@ private fun DiscoverScreen(
 ) {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    var investorType by remember { mutableStateOf("Business owners and company founders") }
+    var investorType by remember { mutableStateOf("Direct property buyers: personal-use home buyers AND property-purchase investors; exclude dealers, brokers, agents, builders and developers") }
     var geography by remember { mutableStateOf("Islamabad, Pakistan; overseas Pakistanis") }
-    var budget by remember { mutableStateOf("Not specified — do not assume") }
-    var opportunity by remember { mutableStateOf("Property purchase, development-stage investment, apartments and rental assets") }
-    var sectors by remember { mutableStateOf("Real estate, construction, technology, manufacturing, trade and professional services") }
+    var budget by remember { mutableStateOf("All budgets; only use a budget if the buyer publicly states it") }
+    var opportunity by remember { mutableStateOf("Islamabad houses, apartments and plots for personal use or direct property investment; focus on explicit buyer requests and purchase intent") }
+    var sectors by remember { mutableStateOf("Buyer-intent sources: public property wanted ads, buyer requirements, public purchase inquiries, public forums and indexed posts; exclude property-selling professionals") }
     var extraCriteria by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<JSONObject?>(null) }
 
@@ -506,7 +506,7 @@ private fun DiscoverScreen(
             append("Relevant opportunity: ").append(opportunity.trim()).append(". ")
             append("Relevant sectors: ").append(sectors.trim()).append(". ")
             if (extraCriteria.isNotBlank()) append("Additional requirements: ").append(extraCriteria.trim()).append(". ")
-            append("Find only publicly identifiable professional or business prospects. Do not infer personal wealth or investment intent. Prefer credible public business profiles and public business contact channels. Do not invent people or private contact details.")
+            append("Find END BUYERS only: people seeking to purchase property for their own use or as a direct investment. Exclude dealers, brokers, agents, builders and developers. Require an explicit public buying signal; do not infer intent from profession, wealth, nationality or location. Return source-backed evidence and original URLs. Only include contact details intentionally published for business contact; never expose private or hidden contact data. Do not invent names or contacts.")
         }
     }
 
