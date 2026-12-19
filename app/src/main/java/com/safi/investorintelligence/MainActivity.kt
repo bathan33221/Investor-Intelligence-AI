@@ -393,8 +393,7 @@ private fun HomeScreen(
                 Column(Modifier.padding(21.dp)) {
                     Text("PRIVATE INVESTOR WORKSPACE", color = Color(0xFFB9D3F5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.height(12.dp))
-                    Text("Build relationships.
-Qualify opportunities.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                    Text("Build relationships.\nQualify opportunities.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
                     Spacer(Modifier.height(12.dp))
                     Text("Organize leads, projects and follow-ups in one secure place.", color = Color(0xFFD5E2F3), fontSize = 12.sp)
                 }
