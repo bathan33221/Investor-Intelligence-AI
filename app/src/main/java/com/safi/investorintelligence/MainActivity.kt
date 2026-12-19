@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -305,10 +306,11 @@ private fun MainWorkspace(
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 val nav = listOf(
                     Triple("Home", Icons.Default.Home, 0),
-                    Triple("Leads", Icons.Default.Groups, 1),
-                    Triple("Projects", Icons.Default.Business, 2),
-                    Triple("Follow-ups", Icons.Default.Event, 3),
-                    Triple("Settings", Icons.Default.Settings, 4)
+                    Triple("Discover", Icons.Default.AutoAwesome, 1),
+                    Triple("Leads", Icons.Default.Groups, 2),
+                    Triple("Projects", Icons.Default.Business, 3),
+                    Triple("Follow-ups", Icons.Default.Event, 4),
+                    Triple("Settings", Icons.Default.Settings, 5)
                 )
                 nav.forEach { item ->
                     NavigationBarItem(
@@ -325,18 +327,28 @@ private fun MainWorkspace(
             0 -> HomeScreen(
                 padding, counts, leads, projects, followups, loading, darkMode,
                 onThemeChange, onRefresh = { refreshKey++ },
-                onLeads = { onTabChange(1) }, onProjects = { onTabChange(2) },
-                onFollowups = { onTabChange(3) }
+                onLeads = { onTabChange(2) }, onProjects = { onTabChange(3) },
+                onFollowups = { onTabChange(4) }
             )
-            1 -> LeadsScreen(
+            1 -> DiscoverScreen(
+                padding = padding,
+                repository = repository,
+                busy = externalBusy,
+                setBusy = setExternalBusy,
+                onError = onError,
+                onInfo = onInfo,
+                onLeads = { onTabChange(2) },
+                onRefresh = { refreshKey++ }
+            )
+            2 -> LeadsScreen(
                 padding, leads, repository, loading, externalBusy, setExternalBusy,
                 onError, onInfo, onRefresh = { refreshKey++ }
             )
-            2 -> ProjectsScreen(
+            3 -> ProjectsScreen(
                 padding, projects, repository, loading, externalBusy, setExternalBusy,
                 onError, onRefresh = { refreshKey++ }
             )
-            3 -> FollowupsScreen(
+            4 -> FollowupsScreen(
                 padding, followups, repository, loading, externalBusy, setExternalBusy,
                 onError, onRefresh = { refreshKey++ }
             )
@@ -461,6 +473,121 @@ private fun Shortcut(title: String, subtitle: String, icon: androidx.compose.ui.
             Column(Modifier.padding(start = 11.dp).weight(1f)) {
                 Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, color = MutedText, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverScreen(
+    padding: PaddingValues,
+    repository: SupabaseRepository,
+    busy: Boolean,
+    setBusy: (Boolean) -> Unit,
+    onError: (String) -> Unit,
+    onInfo: (String) -> Unit,
+    onLeads: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var query by remember { mutableStateOf("Potential real estate investors and business owners in Islamabad, Pakistan") }
+    var result by remember { mutableStateOf<JSONObject?>(null) }
+    var savedIndexes by remember { mutableStateOf(setOf<Int>()) }
+
+    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
+        Text("Investor discovery", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp))
+        Text("Grounded research from public web sources", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Who do you want to research?") },
+            minLines = 2
+        )
+        Text("Try company founders, property developers, investment firms, or overseas Pakistani business networks. Search results are leads to verify, not confirmed investors.", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
+        Button(
+            onClick = {
+                scope.launch {
+                    setBusy(true)
+                    result = null
+                    savedIndexes = emptySet()
+                    try { result = repository.discoverInvestors(query.trim()) }
+                    catch (e: Exception) { onError(e.message ?: "Investor research failed. Check Edge Function deployment.") }
+                    finally { setBusy(false) }
+                }
+            },
+            enabled = !busy && query.trim().length >= 5,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            shape = RoundedCornerShape(13.dp)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+            else { Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.size(7.dp)); Text("Research public prospects") }
+        }
+
+        result?.let { data ->
+            val prospects = data.optJSONArray("prospects") ?: JSONArray()
+            Text("\${prospects.length()} potential prospects found", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp, bottom = 9.dp))
+            if (prospects.length() == 0) EmptyCard("No sufficiently verified prospects", "Try a more specific business category, city or professional network. The research intentionally avoids speculative names.")
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 22.dp)) {
+                items((0 until prospects.length()).map { prospects.optJSONObject(it) ?: JSONObject() }) { prospect ->
+                    val index = (0 until prospects.length()).firstOrNull { prospects.optJSONObject(it) === prospect } ?: -1
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.padding(15.dp)) {
+                            Text(prospect.optString("name"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            val roleLine = listOf(prospect.optString("role"), prospect.optString("organization")).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (roleLine.isNotBlank()) Text(roleLine, color = BrandBlue, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+                            if (prospect.optString("location").isNotBlank()) Text(prospect.optString("location"), color = MutedText, fontSize = 10.sp)
+                            if (prospect.optString("why_relevant").isNotBlank()) Text(prospect.optString("why_relevant"), fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp))
+                            if (prospect.optString("evidence").isNotBlank()) {
+                                Text("Public evidence", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                                Text(prospect.optString("evidence"), color = MutedText, fontSize = 11.sp)
+                            }
+                            Text("Evidence confidence: \${prospect.optString("confidence", "low")}", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+                            val sourceUrl = prospect.optString("source_url")
+                            if (sourceUrl.startsWith("https://") || sourceUrl.startsWith("http://")) {
+                                TextButton(onClick = { runCatching { uriHandler.openUri(sourceUrl) } }) { Text("Open source", fontSize = 11.sp) }
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        setBusy(true)
+                                        try {
+                                            repository.saveDiscoveredLead(prospect)
+                                            savedIndexes = savedIndexes + index
+                                            onInfo("Prospect saved to your Leads list.")
+                                            onRefresh()
+                                        } catch (e: Exception) { onError(e.message ?: "Could not save prospect.") }
+                                        finally { setBusy(false) }
+                                    }
+                                },
+                                enabled = !busy && index !in savedIndexes,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(11.dp)
+                            ) { Text(if (index in savedIndexes) "Saved to leads" else "Save as lead") }
+                        }
+                    }
+                }
+                val citations = data.optJSONArray("citations") ?: JSONArray()
+                if (citations.length() > 0) {
+                    item {
+                        Text("Additional research sources", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
+                        for (i in 0 until citations.length()) {
+                            val source = citations.optJSONObject(i) ?: continue
+                            val url = source.optString("url")
+                            if (url.startsWith("http")) TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) {
+                                Text(source.optString("title", url), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                val limitations = data.optJSONArray("limitations") ?: JSONArray()
+                if (limitations.length() > 0) {
+                    item {
+                        Text("Research limitations", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                        for (i in 0 until limitations.length()) Text("• " + limitations.optString(i), color = MutedText, fontSize = 10.sp)
+                    }
+                }
             }
         }
     }
