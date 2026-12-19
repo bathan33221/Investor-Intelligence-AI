@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const query = String(body?.query ?? "").trim();
-    if (query.length < 5 || query.length > 500) {
+    if (query.length < 5 || query.length > 4000) {
       return json({ error: "Search query must be between 5 and 500 characters." }, 400);
     }
 
