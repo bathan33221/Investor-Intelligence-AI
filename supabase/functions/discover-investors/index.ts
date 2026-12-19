@@ -98,6 +98,7 @@ Return at most 8 prospects. Prefer fewer verified results over speculative names
       prospects,
       citations,
       search_queries: searchQueries,
+      search_entry_point_html: metadata.searchEntryPoint?.renderedContent ?? null,
       limitations: Array.isArray(parsed.limitations) ? parsed.limitations : [],
       searched_at: new Date().toISOString(),
     });
