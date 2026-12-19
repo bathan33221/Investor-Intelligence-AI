@@ -506,13 +506,13 @@ private fun DiscoverScreen(
             append("Relevant opportunity: ").append(opportunity.trim()).append(". ")
             append("Relevant sectors: ").append(sectors.trim()).append(". ")
             if (extraCriteria.isNotBlank()) append("Additional requirements: ").append(extraCriteria.trim()).append(". ")
-            append("Find only publicly identifiable professional or business prospects. Do not infer personal wealth or investment intent. Prefer prospects with a credible public business profile and a public business contact channel. Return search phrases and source-verification guidance, not invented people.")
+            append("Find only publicly identifiable professional or business prospects. Do not infer personal wealth or investment intent. Prefer credible public business profiles and public business contact channels. Do not invent people or private contact details.")
         }
     }
 
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
         Text("Smart prospect discovery", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp))
-        Text("Build a target brief so research is aligned with the clients you actually want.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
+        Text("Search live public webpages against your target criteria.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -535,7 +535,7 @@ private fun DiscoverScreen(
                             setBusy(true)
                             result = null
                             try { result = repository.discoverInvestors(brief) }
-                            catch (e: Exception) { onError(e.message ?: "Research planning failed. Check Edge Function deployment.") }
+                            catch (e: Exception) { onError(e.message ?: "Live research failed. Check Edge Function deployment and API secrets.") }
                             finally { setBusy(false) }
                         }
                     },
@@ -544,45 +544,56 @@ private fun DiscoverScreen(
                     shape = RoundedCornerShape(13.dp)
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                    else { Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.size(7.dp)); Text("Build targeted research plan") }
+                    else { Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.size(7.dp)); Text("Search public web now") }
                 }
             }
             result?.let { data ->
                 item {
-                    Text("AI research strategy", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Live public-web results", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    Text((data.optJSONArray("web_results")?.length() ?: 0).toString() + " source pages found · " + data.optString("searched_at").take(10), color = MutedText, fontSize = 11.sp)
                     EmptyCard("Target profile", data.optString("target_profile", "No profile summary returned."))
                 }
-                val queries = data.optJSONArray("search_queries") ?: JSONArray()
-                item { Text("Public source searches", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground) }
-                items((0 until queries.length()).map { queries.optString(it) }) { searchTerm ->
+                val webResults = data.optJSONArray("web_results") ?: JSONArray()
+                items((0 until webResults.length()).map { webResults.optJSONObject(it) ?: JSONObject() }) { source ->
+                    val sourceUrl = source.optString("url")
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(14.dp)) {
-                            Text(searchTerm, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(source.optString("title", "Public source"), color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(source.optString("domain"), color = BrandBlue, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
+                            if (source.optString("snippet").isNotBlank()) {
+                                Text(source.optString("snippet"), color = MutedText, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp))
+                            }
+                            Text("Search: " + source.optString("matched_query"), color = MutedText, fontSize = 9.sp, modifier = Modifier.padding(top = 6.dp))
                             TextButton(
-                                onClick = {
-                                    val searchUrl = "https://www.google.com/search?q=" + android.net.Uri.encode(searchTerm)
-                                    runCatching { uriHandler.openUri(searchUrl) }
-                                }
-                            ) { Text("Open public search", fontSize = 11.sp) }
+                                onClick = { runCatching { uriHandler.openUri(sourceUrl) }.onFailure { onError("Could not open this source link.") } },
+                                enabled = sourceUrl.startsWith("https://") || sourceUrl.startsWith("http://")
+                            ) { Text("Open original source page", fontSize = 11.sp) }
                         }
+                    }
+                }
+                val queries = data.optJSONArray("search_queries") ?: JSONArray()
+                if (queries.length() > 0) {
+                    item { Text("Search phrases used", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground) }
+                    items((0 until queries.length()).map { queries.optString(it) }) { searchTerm ->
+                        Text("• " + searchTerm, color = MutedText, fontSize = 11.sp)
                     }
                 }
                 val checklist = data.optJSONArray("verification_checklist") ?: JSONArray()
                 if (checklist.length() > 0) {
-                    item { Text("Source and identity checks", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    item { Text("Verify before saving", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
                     items((0 until checklist.length()).map { checklist.optString(it) }) { check ->
-                        Text("• $check", color = MutedText, fontSize = 11.sp)
+                        Text("• " + check, color = MutedText, fontSize = 11.sp)
                     }
                 }
                 val redFlags = data.optJSONArray("red_flags") ?: JSONArray()
                 if (redFlags.length() > 0) {
                     item { Text("Do not qualify when", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
                     items((0 until redFlags.length()).map { redFlags.optString(it) }) { flag ->
-                        Text("• $flag", color = BrandRed, fontSize = 11.sp)
+                        Text("• " + flag, color = BrandRed, fontSize = 11.sp)
                     }
                 }
                 item {
-                    Text("Important: this free-tier stage generates targeted searches, not verified people. Open a result, confirm the public professional profile, then save the person's public business contact and exact source URL in Leads. No private contact extraction or guessed investor intent.", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
+                    Text("Important: these are public webpages, not verified investors. A result does not prove wealth or willingness to invest. Confirm identity, current role and business relevance yourself. Save only business contact details explicitly published for professional use or shared with permission.", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
                     OutlinedButton(onClick = onLeads, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         Text("Save a verified prospect in Leads")
                     }
@@ -591,7 +602,6 @@ private fun DiscoverScreen(
         }
     }
 }
-
 
 @Composable
 private fun LeadsScreen(
