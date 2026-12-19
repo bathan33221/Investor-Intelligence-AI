@@ -20,7 +20,7 @@ Deno.serve(async (req: Request) => {
     if (!token) return json({ error: "Authentication required." }, 401);
 
     const supabase = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: \`Bearer \${token}\` } },
+      global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
@@ -35,8 +35,8 @@ Deno.serve(async (req: Request) => {
     // Free-tier-safe mode: Gemini generates search plans only. The user opens
     // the search engine and verifies public sources; no paid Search Grounding
     // or automated scraping is performed.
-    const prompt = \`Create a practical public-web research plan to find BUSINESS or PROFESSIONAL prospects relevant to real-estate investment opportunities in Islamabad, Pakistan.
-User's target: "\${query}"
+    const prompt = `Create a practical public-web research plan to find BUSINESS or PROFESSIONAL prospects relevant to real-estate investment opportunities in Islamabad, Pakistan.
+User's target: "${query}"
 
 Return JSON only:
 {
@@ -46,7 +46,7 @@ Return JSON only:
  "red_flags": ["signals that should prevent saving or qualifying a prospect"]
 }
 
-Do not invent or name real people or companies. Do not guess wealth, private finances, willingness to invest, personal phone numbers, private emails or home addresses. Search phrases should focus on public business/professional information, company founders, property developers, investment firms, business associations and overseas Pakistani business networks. Make the queries specific to Pakistan/Islamabad and the user's target.\`;
+Do not invent or name real people or companies. Do not guess wealth, private finances, willingness to invest, personal phone numbers, private emails or home addresses. Search phrases should focus on public business/professional information, company founders, property developers, investment firms, business associations and overseas Pakistani business networks. Make the queries specific to Pakistan/Islamabad and the user's target.`;
 
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + geminiKey,
