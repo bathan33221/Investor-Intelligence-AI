@@ -14,13 +14,16 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!supabaseUrl || !anonKey || !geminiKey) return json({ error: "Server configuration is incomplete." }, 500);
+    const tavilyKey = Deno.env.get("TAVILY_API_KEY");
+    if (!supabaseUrl || !anonKey || !geminiKey || !tavilyKey) {
+      return json({ error: "Server configuration is incomplete. Check Gemini and Tavily secrets in Supabase." }, 500);
+    }
 
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     if (!token) return json({ error: "Authentication required." }, 401);
 
     const supabase = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
+      global: { headers: { Authorization: "Bearer " + token } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
@@ -32,24 +35,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Search query must be between 5 and 500 characters." }, 400);
     }
 
-    // Free-tier-safe mode: Gemini generates search plans only. The user opens
-    // the search engine and verifies public sources; no paid Search Grounding
-    // or automated scraping is performed.
-    const prompt = `Create a practical public-web research plan to find BUSINESS or PROFESSIONAL prospects relevant to real-estate investment opportunities in Islamabad, Pakistan.
-User's target: "${query}"
+    const prompt = "Create a focused public-web research plan to find BUSINESS or PROFESSIONAL prospects relevant to real-estate opportunities in Islamabad, Pakistan.\n" +
+      "User target brief: " + query + "\n\n" +
+      "Return JSON only with target_profile, search_queries (exactly 4 specific search phrases), verification_checklist and red_flags.\n" +
+      "Search phrases must target public business/professional information, company founders, business owners, property developers, investment firms, business associations and overseas Pakistani business networks. Include Islamabad/Pakistan context where useful. Do not name or invent real people, infer wealth or willingness to invest, or seek private phone numbers, hidden emails or home addresses. Prefer official company pages, professional profiles and reputable business publications.";
 
-Return JSON only:
-{
- "target_profile": "short description of the most relevant prospect types",
- "search_queries": ["6 specific search phrases suitable for Google Search or LinkedIn search"],
- "verification_checklist": ["checks to confirm identity, professional role, business relevance and public source credibility"],
- "red_flags": ["signals that should prevent saving or qualifying a prospect"]
-}
-
-Do not invent or name real people or companies. Do not guess wealth, private finances, willingness to invest, personal phone numbers, private emails or home addresses. Search phrases should focus on public business/professional information, company founders, property developers, investment firms, business associations and overseas Pakistani business networks. Make the queries specific to Pakistan/Islamabad and the user's target.`;
-
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + geminiKey,
+    const geminiResponse = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=" + encodeURIComponent(geminiKey),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -59,41 +51,104 @@ Do not invent or name real people or companies. Do not guess wealth, private fin
         }),
       },
     );
-    if (!response.ok) {
-      const detail = await response.text();
-      console.error("Gemini research planner failed", response.status, detail.slice(0, 500));
-      return json({ error: "Research planning is temporarily unavailable." }, 502);
+    if (!geminiResponse.ok) {
+      const detail = await geminiResponse.text();
+      console.error("Gemini research planner failed", geminiResponse.status, detail.slice(0, 500));
+      return json({ error: "AI research planning failed. Check the Gemini API key and quota." }, 502);
     }
 
-    const result = await response.json();
-    const text = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("") ?? "";
-    if (!text) return json({ error: "Research planner returned an empty response." }, 502);
+    const geminiData = await geminiResponse.json();
+    const generatedText = geminiData?.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text ?? "").join("") ?? "";
+    if (!generatedText) return json({ error: "Research planner returned an empty response." }, 502);
 
-    let plan;
-    try { plan = JSON.parse(text); }
+    let plan: Record<string, unknown>;
+    try { plan = JSON.parse(generatedText); }
     catch { return json({ error: "Research plan could not be parsed. Please retry." }, 502); }
 
-    const searchQueries = Array.isArray(plan.search_queries)
-      ? plan.search_queries.map((q: unknown) => String(q).trim()).filter((q: string) => q.length > 0).slice(0, 8)
+    const searchQueries: string[] = Array.isArray(plan.search_queries)
+      ? [...new Set((plan.search_queries as unknown[]).map((q: unknown) => String(q).trim()).filter((q: string) => q.length >= 4))].slice(0, 4)
       : [];
-    const checklist = (value: unknown) => Array.isArray(value)
+    if (searchQueries.length === 0) searchQueries.push(query);
+
+    const searchResponses = await Promise.all(searchQueries.map(async (searchQuery: string) => {
+      try {
+        const response = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + tavilyKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            query: searchQuery,
+            search_depth: "basic",
+            topic: "general",
+            max_results: 5,
+            include_answer: false,
+            include_raw_content: false,
+            include_images: false,
+          }),
+        });
+        if (!response.ok) {
+          const detail = await response.text();
+          console.error("Tavily search failed", response.status, detail.slice(0, 300));
+          return { query: searchQuery, results: [], failed: true };
+        }
+        const data = await response.json();
+        return { query: searchQuery, results: Array.isArray(data.results) ? data.results : [], failed: false };
+      } catch (error) {
+        console.error("Tavily request error", error);
+        return { query: searchQuery, results: [], failed: true };
+      }
+    }));
+
+    const seen = new Set<string>();
+    const webResults: Array<Record<string, unknown>> = [];
+    for (const batch of searchResponses) {
+      for (const item of batch.results) {
+        const rawUrl = String(item.url ?? "").trim();
+        let parsedUrl: URL;
+        try { parsedUrl = new URL(rawUrl); } catch { continue; }
+        if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") continue;
+        const canonicalUrl = parsedUrl.toString();
+        if (seen.has(canonicalUrl)) continue;
+        seen.add(canonicalUrl);
+        webResults.push({
+          title: String(item.title ?? "Untitled source").slice(0, 240),
+          url: canonicalUrl,
+          snippet: String(item.content ?? "").slice(0, 1200),
+          score: Number(item.score) || 0,
+          matched_query: batch.query,
+          domain: parsedUrl.hostname,
+        });
+        if (webResults.length >= 20) break;
+      }
+      if (webResults.length >= 20) break;
+    }
+
+    if (webResults.length === 0) {
+      return json({ error: "Live search returned no usable webpages. Check the Tavily key/quota or try a more specific target." }, 502);
+    }
+
+    const list = (value: unknown) => Array.isArray(value)
       ? value.map((item: unknown) => String(item)).slice(0, 8)
       : [];
-
     const responseBody = {
       target_profile: String(plan.target_profile ?? ""),
       search_queries: searchQueries,
-      verification_checklist: checklist(plan.verification_checklist),
-      red_flags: checklist(plan.red_flags),
-      mode: "guided_public_research",
+      verification_checklist: list(plan.verification_checklist),
+      red_flags: list(plan.red_flags),
+      web_results: webResults,
+      mode: "live_public_web_search",
       searched_at: new Date().toISOString(),
+      search_queries_succeeded: searchResponses.filter((item) => !item.failed).length,
     };
 
     const { error: historyError } = await supabase.from("searches").insert({
       user_id: authData.user.id,
       query,
-      filters: { mode: "guided_public_research" },
-      results_count: searchQueries.length,
+      filters: { mode: "live_public_web_search" },
+      results_count: webResults.length,
     });
     if (historyError) console.warn("Could not save search history", historyError.message);
 
