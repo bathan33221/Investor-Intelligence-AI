@@ -490,46 +490,70 @@ private fun DiscoverScreen(
 ) {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    var query by remember { mutableStateOf("Potential real estate investors and business owners in Islamabad, Pakistan") }
+    var investorType by remember { mutableStateOf("Business owners and company founders") }
+    var geography by remember { mutableStateOf("Islamabad, Pakistan; overseas Pakistanis") }
+    var budget by remember { mutableStateOf("Not specified — do not assume") }
+    var opportunity by remember { mutableStateOf("Property purchase, development-stage investment, apartments and rental assets") }
+    var sectors by remember { mutableStateOf("Real estate, construction, technology, manufacturing, trade and professional services") }
+    var extraCriteria by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<JSONObject?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
-        Text("Investor discovery", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp))
-        Text("AI-guided public research plan", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Who do you want to research?") },
-            minLines = 2
-        )
-        Text("Try company founders, property developers, investment firms, or overseas Pakistani business networks. Search results are leads to verify, not confirmed investors.", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
-        Button(
-            onClick = {
-                scope.launch {
-                    setBusy(true)
-                    result = null
-                    try { result = repository.discoverInvestors(query.trim()) }
-                    catch (e: Exception) { onError(e.message ?: "Investor research failed. Check Edge Function deployment.") }
-                    finally { setBusy(false) }
-                }
-            },
-            enabled = !busy && query.trim().length >= 5,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            shape = RoundedCornerShape(13.dp)
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-            else { Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.size(7.dp)); Text("Research public prospects") }
+    val brief = remember(investorType, geography, budget, opportunity, sectors, extraCriteria) {
+        buildString {
+            append("Prospect type: ").append(investorType.trim()).append(". ")
+            append("Geography: ").append(geography.trim()).append(". ")
+            append("Budget: ").append(budget.trim()).append(". ")
+            append("Relevant opportunity: ").append(opportunity.trim()).append(". ")
+            append("Relevant sectors: ").append(sectors.trim()).append(". ")
+            if (extraCriteria.isNotBlank()) append("Additional requirements: ").append(extraCriteria.trim()).append(". ")
+            append("Find only publicly identifiable professional or business prospects. Do not infer personal wealth or investment intent. Prefer prospects with a credible public business profile and a public business contact channel. Return search phrases and source-verification guidance, not invented people.")
         }
+    }
 
-        result?.let { data ->
-            Text("Your research plan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
-            if (data.optString("target_profile").isNotBlank()) {
-                EmptyCard("Target profile", data.optString("target_profile"))
+    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
+        Text("Smart prospect discovery", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 18.dp))
+        Text("Build a target brief so research is aligned with the clients you actually want.", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            contentPadding = PaddingValues(bottom = 18.dp)
+        ) {
+            item { FormField(investorType, { investorType = it }, "Who should we find?") }
+            item { FormField(geography, { geography = it }, "Target location / country") }
+            item { FormField(budget, { budget = it }, "Investment budget (optional)") }
+            item { FormField(opportunity, { opportunity = it }, "What are you offering?") }
+            item { FormField(sectors, { sectors = it }, "Relevant business sectors") }
+            item { FormField(extraCriteria, { extraCriteria = it }, "Extra requirements (optional)", singleLine = false) }
+            item {
+                Text("Your targeting brief", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text(brief, color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
             }
-            val queries = data.optJSONArray("search_queries") ?: JSONArray()
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(top = 10.dp, bottom = 22.dp)) {
-                item { Text("Suggested searches", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground) }
+            item {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            setBusy(true)
+                            result = null
+                            try { result = repository.discoverInvestors(brief) }
+                            catch (e: Exception) { onError(e.message ?: "Research planning failed. Check Edge Function deployment.") }
+                            finally { setBusy(false) }
+                        }
+                    },
+                    enabled = !busy && investorType.isNotBlank() && geography.isNotBlank() && opportunity.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    else { Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.size(7.dp)); Text("Build targeted research plan") }
+                }
+            }
+            result?.let { data ->
+                item {
+                    Text("AI research strategy", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    EmptyCard("Target profile", data.optString("target_profile", "No profile summary returned."))
+                }
+                val queries = data.optJSONArray("search_queries") ?: JSONArray()
+                item { Text("Public source searches", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground) }
                 items((0 until queries.length()).map { queries.optString(it) }) { searchTerm ->
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(14.dp)) {
@@ -539,34 +563,35 @@ private fun DiscoverScreen(
                                     val searchUrl = "https://www.google.com/search?q=" + android.net.Uri.encode(searchTerm)
                                     runCatching { uriHandler.openUri(searchUrl) }
                                 }
-                            ) { Text("Search this phrase on Google", fontSize = 11.sp) }
+                            ) { Text("Open public search", fontSize = 11.sp) }
                         }
                     }
                 }
                 val checklist = data.optJSONArray("verification_checklist") ?: JSONArray()
                 if (checklist.length() > 0) {
-                    item { Text("Verify before saving a lead", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    item { Text("Source and identity checks", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
                     items((0 until checklist.length()).map { checklist.optString(it) }) { check ->
                         Text("• $check", color = MutedText, fontSize = 11.sp)
                     }
                 }
                 val redFlags = data.optJSONArray("red_flags") ?: JSONArray()
                 if (redFlags.length() > 0) {
-                    item { Text("Red flags", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    item { Text("Do not qualify when", fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
                     items((0 until redFlags.length()).map { redFlags.optString(it) }) { flag ->
                         Text("• $flag", color = BrandRed, fontSize = 11.sp)
                     }
                 }
                 item {
-                    Text("Searches open in your browser. Add a prospect only after checking a credible public professional source. The app does not scrape private contact details or claim that a person is willing or able to invest.", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
+                    Text("Important: this free-tier stage generates targeted searches, not verified people. Open a result, confirm the public professional profile, then save the person's public business contact and exact source URL in Leads. No private contact extraction or guessed investor intent.", color = MutedText, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
                     OutlinedButton(onClick = onLeads, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        Text("Open Leads to add a verified prospect")
+                        Text("Save a verified prospect in Leads")
                     }
                 }
             }
         }
     }
 }
+
 
 @Composable
 private fun LeadsScreen(
