@@ -453,7 +453,7 @@ private fun Metric(label: String, value: String, accent: Color, modifier: Modifi
 
 @Composable
 private fun Shortcut(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier, onClick = onClick, shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(Modifier.size(40.dp), shape = RoundedCornerShape(12.dp), color = BrandBlue.copy(alpha = 0.10f)) {
                 Icon(icon, null, tint = BrandBlue, modifier = Modifier.padding(10.dp))
