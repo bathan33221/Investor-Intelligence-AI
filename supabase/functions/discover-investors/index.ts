@@ -35,10 +35,12 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Search query must be between 5 and 500 characters." }, 400);
     }
 
-    const prompt = "Create a focused public-web research plan to find BUSINESS or PROFESSIONAL prospects relevant to real-estate opportunities in Islamabad, Pakistan.\n" +
-      "User target brief: " + query + "\n\n" +
-      "Return JSON only with target_profile, search_queries (exactly 4 specific search phrases), verification_checklist and red_flags.\n" +
-      "Search phrases must target public business/professional information, company founders, business owners, property developers, investment firms, business associations and overseas Pakistani business networks. Include Islamabad/Pakistan context where useful. Do not name or invent real people, infer wealth or willingness to invest, or seek private phone numbers, hidden emails or home addresses. Prefer official company pages, professional profiles and reputable business publications.";
+    const prompt = "You are a buyer-intent research planner for an Islamabad property seller. Find potential END BUYERS who may personally purchase a home, apartment, plot or investment property. The user wants BOTH personal-use buyers and direct property investors, with ALL budgets.\\n" +
+      "STRICT EXCLUSIONS: Do NOT target real-estate agents, property dealers, brokers, builders, developers, construction companies or property marketing firms. They are not the intended buyers.\\n" +
+      "User target brief: " + query + "\\n\\n" +
+      "Return JSON only with target_profile, search_queries (exactly 4 specific buyer-intent search phrases), verification_checklist and red_flags.\\n" +
+      "Search for explicit public buying signals: people publicly asking to buy a house, apartment or plot in Islamabad; published buyer requirements; public property purchase inquiries; first-home or family-home purchase requests; and people publicly discussing their own planned property purchase or investment purchase. Include overseas Pakistanis only when a public source shows their own purchase interest. Search public forums, classified buyer requests, public Q&A, indexed public posts and reputable publications. Use phrases such as looking to buy, want to purchase, apartment required, house required, buyer requirement, with Islamabad and property types.\\n" +
+      "Do not infer buying intent from wealth, job title, nationality, location, company prestige or profession. Do not invent people. Do not seek or expose private phone numbers, hidden emails, home addresses or personal data. Only public contact channels intentionally published for business contact may be noted. Prioritize pages that show a direct buying request and retain the original source URL. Clearly flag weak or indirect evidence.";
 
     const geminiResponse = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=" + encodeURIComponent(geminiKey),
